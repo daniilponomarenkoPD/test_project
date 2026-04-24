@@ -1,0 +1,43 @@
+name: test_project
+
+services:
+  test_project_db:
+    image: postgres:16-bookworm
+    env_file: .env
+    restart: always
+    environment:
+      - POSTGRES_USER=${DB_USER}
+      - POSTGRES_PASSWORD=${DB_PASS}
+      - POSTGRES_DB=${DB_NAME}
+    ports:
+      - ${DB_PORT}:5432
+    volumes:
+      - ./docker_data/db_psql:/var/lib/postgresql/data
+    networks:
+      - test_project
+    healthcheck:
+      test: pg_isready -U ${PG_DATABASE_USER:-postgres} -h localhost -d postgres
+      interval: 5s
+      timeout: 5s
+      start_period: 5s
+      retries: 10
+  server:
+    restart: always
+    build:
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    ports:
+      - ${APP_PORT}:${APP_PORT}
+    volumes:
+      - ./docker_data/logs:/var/opt/log
+    networks:
+      - test_project
+    depends_on:
+      test_project_db:
+        condition: service_healthy
+        restart: true
+
+networks:
+  test_project:
+    driver: bridge
